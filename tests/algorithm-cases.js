@@ -29,7 +29,13 @@ const cases = [
   ["Base64 二进制 Hex 和 xxd 展示", () => {
     const hex = base64Transform("decode", "/wBB", { outputMode: "hex" });
     const dump = base64Transform("decode", "/wBB", { outputMode: "xxd" });
-    return hex === "ff0041" && dump.includes("00000000: ff00 41") && dump.includes("..A");
+    const automatic = base64Transform("decode", "/wBB", {});
+    return hex === "ff0041" && dump.text === "�\0A" && dump.xxd.includes("00000000: ff00 41") && dump.xxd.includes("..A")
+      && automatic.binary === true && automatic.text === dump.text && automatic.xxd === dump.xxd && automatic.bytes.join(",") === "255,0,65";
+  }],
+  ["有效 UTF-8 的 xxd 视图独立于文本", () => {
+    const decoded = hexTransform("decode", "48 69 21", { outputMode: "xxd" });
+    return decoded.text === "Hi!" && decoded.xxd.includes("00000000: 4869 21") && !decoded.xxd.includes("Hi!");
   }],
   ["Hex 文本往返及分隔字节", () => hexTransform("encode", "你好", {}) === "e4bda0e5a5bd" && hexTransform("decode", "e4 bd a0 e5 a5 bd", {}) === "你好"],
   ["Hex 拒绝半个字节", () => {

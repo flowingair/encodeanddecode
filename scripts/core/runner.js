@@ -18,10 +18,11 @@ export async function runAlgorithm(algorithm, action, input, config) {
       ? await runInWorker(algorithm, action, input, config)
       : await runOnMainThread(algorithm.id, action, input, config);
     if (rawOutput === undefined || rawOutput === null) throw new AppError("EMPTY_RETURN", "算法没有返回结果。", { details: "Adapter returned null or undefined." });
-    const output = String(rawOutput);
+    const decoded = typeof rawOutput === "object" && rawOutput !== null && "xxd" in rawOutput ? rawOutput : null;
+    const output = decoded ? decoded.text : String(rawOutput);
     const duration = performance.now() - startedAt;
     logSuccess({ outputLength: output.length, duration });
-    return { output, duration, executionTarget: useWorker ? "worker" : "main" };
+    return { output, xxd: decoded?.xxd, bytes: decoded?.bytes, binary: decoded?.binary, duration, executionTarget: useWorker ? "worker" : "main" };
   } catch (sourceError) {
     const normalized = normalizeError(sourceError, context);
     logFailure(normalized.diagnostic);

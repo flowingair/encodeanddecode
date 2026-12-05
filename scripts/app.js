@@ -14,7 +14,8 @@ const elements = {
   theme: $("#themeSelect"), autoConvert: $("#autoConvert"), search: $("#algorithmSearch"), nav: $("#algorithmNav"), navEmpty: $("#algorithmEmpty"),
   mobilePicker: $("#mobileAlgorithmSelect"), category: $("#toolCategory"), title: $("#toolTitle"),
   description: $("#toolDescription"), badges: $("#toolBadges"), actions: $("#actionSwitcher"), config: $("#configForm"),
-  source: $("#sourceText"), inputCount: $("#inputCount"), resultText: $("#resultText"), run: $("#runButton"),
+  source: $("#sourceText"), inputCount: $("#inputCount"), resultText: $("#resultText"), resultTextLabel: $("#resultTextLabel"),
+  xxdPanel: $("#xxdPanel"), xxdText: $("#xxdText"), copyXxd: $("#copyXxdButton"), run: $("#runButton"),
   sample: $("#sampleButton"), clear: $("#clearButton"), swap: $("#swapButton"), copy: $("#copyButton"),
   download: $("#downloadButton"), copyError: $("#copyErrorButton"), toast: $("#toast"),
   error: {
@@ -33,7 +34,8 @@ const state = {
   revision: 0,
   autoConvert: loadSetting("autoConvert", "false") === "true",
   autoTimer: 0,
-  toastTimer: 0
+  toastTimer: 0,
+  resultBytes: null
 };
 
 setupTheme(elements.theme);
@@ -75,7 +77,8 @@ function bindEvents() {
   elements.sample.addEventListener("click", () => { elements.source.value = currentAlgorithm().sample || ""; updateInputCount(); inputChanged(); elements.source.focus(); });
   elements.clear.addEventListener("click", clearCurrent);
   elements.swap.addEventListener("click", swapInputOutput);
-  elements.copy.addEventListener("click", () => copyText(elements.resultText.value, "结果已复制"));
+  elements.copy.addEventListener("click", () => copyText(elements.resultText.value, "结果已复制", elements.resultText));
+  elements.copyXxd.addEventListener("click", () => copyText(elements.xxdText.value, "xxd 已复制", elements.xxdText));
   elements.copyError.addEventListener("click", () => copyText(elements.error.details.textContent, "错误详情已复制"));
   elements.download.addEventListener("click", downloadResult);
 }
@@ -166,14 +169,26 @@ async function execute() {
     const result = await runAlgorithm(algorithm, action, elements.source.value, { ...config });
     if (revision !== state.revision) return;
     elements.resultText.value = result.output;
-    elements.copy.disabled = false;
-    elements.download.disabled = false;
-    elements.swap.hidden = !isReversible(algorithm) || !result.output || (action === "decode" && config.outputMode && config.outputMode !== "text");
+    elements.xxdPanel.hidden = result.xxd === undefined;
+    elements.resultTextLabel.hidden = result.xxd === undefined;
+    elements.resultTextLabel.textContent = result.binary ? "文本预览（非 UTF-8 字节已替换为 �）" : "文本（UTF-8）";
+    elements.xxdText.value = result.xxd ?? "";
+    elements.copyXxd.disabled = !result.xxd;
+    elements.copy.textContent = result.xxd === undefined ? "复制结果" : "复制文本";
+    state.resultBytes = result.bytes ?? null;
+    elements.copy.disabled = !result.output;
+    elements.download.disabled = !result.output && !result.bytes?.length;
+    elements.swap.hidden = !isReversible(algorithm) || !result.output || result.xxd !== undefined || (action === "decode" && config.outputMode && config.outputMode !== "text");
     elements.error.result.indicator.dataset.executor = result.executionTarget;
     setResultState(elements.error.result, "success", result.output ? "转换完成" : "转换完成（空结果）", result.duration);
   } catch (normalized) {
     if (revision !== state.revision) return;
     elements.resultText.value = "";
+    elements.xxdText.value = "";
+    elements.xxdPanel.hidden = true;
+    elements.resultTextLabel.hidden = true;
+    elements.copyXxd.disabled = true;
+    state.resultBytes = null;
     elements.copy.disabled = true;
     elements.download.disabled = true;
     elements.swap.hidden = true;
@@ -204,6 +219,12 @@ function clearCurrent() {
 function clearResult() {
   hideError(elements.error);
   elements.resultText.value = "";
+  elements.xxdText.value = "";
+  elements.xxdPanel.hidden = true;
+  elements.resultTextLabel.hidden = true;
+  elements.copyXxd.disabled = true;
+  elements.copy.textContent = "复制结果";
+  state.resultBytes = null;
   elements.copy.disabled = true;
   elements.download.disabled = true;
   elements.swap.hidden = true;
@@ -241,12 +262,12 @@ function updateInputCount() {
   elements.inputCount.textContent = `${points.toLocaleString()} 字符 · ${bytes.toLocaleString()} 字节`;
 }
 
-async function copyText(text, successMessage) {
+async function copyText(text, successMessage, target = elements.resultText) {
   if (!text) return;
   try {
     if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
     else {
-      elements.resultText.focus(); elements.resultText.select();
+      target.focus(); target.select();
       if (!document.execCommand("copy")) throw new Error("copy command returned false");
     }
     showToast(successMessage);
@@ -257,12 +278,13 @@ async function copyText(text, successMessage) {
 }
 
 function downloadResult() {
-  if (!elements.resultText.value) return;
-  const blob = new Blob([elements.resultText.value], { type: "text/plain;charset=utf-8" });
+  if (!elements.resultText.value && !state.resultBytes?.length) return;
+  const binary = state.resultBytes !== null;
+  const blob = binary ? new Blob([state.resultBytes], { type: "application/octet-stream" }) : new Blob([elements.resultText.value], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${state.selectedId}-${currentAction()}.txt`;
+  link.download = `${state.selectedId}-${currentAction()}.${binary ? "bin" : "txt"}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }

@@ -49,6 +49,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 textarea { display: block; width: 100%; min-height: 210px; resize: vertical; padding: 20px; border: 0; outline: 0; background: color-mix(in srgb,var(--surface-solid) 65%,transparent); color: var(--text); font: 13px/1.7 var(--font-mono); tab-size: 2; }
 textarea::placeholder, input::placeholder { color: var(--text-faint); }
 .result-card textarea { min-height: 170px; background: var(--surface-muted); }
+.result-field-label { display: block; padding: 12px 20px 8px; color: var(--text-soft); font-size: 12px; font-weight: 700; }
+.result-field-label[hidden], .xxd-panel[hidden] { display: none; }
+.xxd-panel { border-top: 1px solid var(--border); }
+.xxd-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 14px; }
+.xxd-panel textarea { min-height: 170px; white-space: pre; overflow-x: auto; }
 .result-status { display: flex; align-items: center; gap: 7px; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
 .status-dot[data-status="running"] { background: var(--warning); animation: pulse 1s ease-in-out infinite; }

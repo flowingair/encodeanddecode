@@ -109,10 +109,10 @@ export function base64Transform(action, input, config) {
   try {
     const binary = atob(encoded);
     const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    return formatDecodedBytes(bytes, config.outputMode);
+    return formatDecodedBytes(bytes, config.outputMode, true);
   } catch (error) {
     if (error instanceof AppError) throw error;
-    throw new AppError("INVALID_BASE64", "Base64 内容无效，或解码结果不是 UTF-8 文本。", { cause: error });
+    throw new AppError("INVALID_BASE64", "Base64 内容无效。", { cause: error });
   }
 }
 
@@ -131,23 +131,27 @@ function bytesToHex(bytes) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function formatDecodedBytes(bytes, mode = "text") {
+function formatDecodedBytes(bytes, mode = "text", allowBinary = false) {
   if (mode === "hex") return bytesToHex(bytes);
-  if (mode === "xxd") {
-    const text = new TextDecoder("utf-8").decode(bytes);
-    const lines = [];
-    const offsetWidth = Math.max(8, (bytes.length - 1).toString(16).length);
-    for (let offset = 0; offset < bytes.length; offset += 16) {
-      const chunk = bytes.subarray(offset, offset + 16);
-      const hex = Array.from(chunk, (byte) => byte.toString(16).padStart(2, "0"));
-      const groups = Array.from({ length: 8 }, (_, index) => hex.slice(index * 2, index * 2 + 2).join(""));
-      const ascii = Array.from(chunk, (byte) => byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : ".").join("");
-      lines.push(`${offset.toString(16).padStart(offsetWidth, "0")}: ${groups.join(" ").padEnd(39)}  ${ascii}`);
-    }
-    return `文本（UTF-8）\n${text}\n\n十六进制（xxd）\n${lines.join("\n")}`;
+  let text;
+  let binary = false;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch (error) {
+    if (!allowBinary && mode !== "xxd") throw new AppError("INVALID_UTF8", "解码结果不是有效的 UTF-8 文本；请选择 Hex 或文本 + xxd 展示。", { cause: error });
+    text = new TextDecoder("utf-8").decode(bytes);
+    binary = true;
   }
-  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
-  catch (error) { throw new AppError("INVALID_UTF8", "解码结果不是有效的 UTF-8 文本；请选择 Hex 或文本 + xxd 展示。", { cause: error }); }
+  if (mode !== "xxd" && !binary) return text;
+  const lines = [];
+  const offsetWidth = Math.max(8, (bytes.length - 1).toString(16).length);
+  for (let offset = 0; offset < bytes.length; offset += 16) {
+    const chunk = bytes.subarray(offset, offset + 16);
+    const hex = Array.from(chunk, (byte) => byte.toString(16).padStart(2, "0"));
+    const groups = Array.from({ length: 8 }, (_, index) => hex.slice(index * 2, index * 2 + 2).join(""));
+    const ascii = Array.from(chunk, (byte) => byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : ".").join("");
+    lines.push(`${offset.toString(16).padStart(offsetWidth, "0")}: ${groups.join(" ").padEnd(39)}  ${ascii}`);
+  }
+  return { text, xxd: lines.join("\n"), bytes, binary };
 }
 
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

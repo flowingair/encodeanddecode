@@ -7,7 +7,7 @@ self.addEventListener("message", async ({ data }) => {
     loadDependency(data.algorithmId, data.action, data.config);
     const { executeAdapter } = await import("../algorithms/adapters.js");
     const output = await executeAdapter(data.algorithmId, data.action, data.input, data.config);
-    self.postMessage({ ok: true, output: String(output ?? "") });
+    self.postMessage({ ok: true, output: output ?? "" });
   } catch (error) {
     self.postMessage({
       ok: false,

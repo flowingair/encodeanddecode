@@ -53,14 +53,17 @@ export async function runUiTests() {
 
   await test("Base64 宽松解码和 xxd 展示", async () => {
     selectAction("解码"); setField("decodeMode", "ignoreInvalid"); setField("outputMode", "xxd"); setInput("/!w@B#B"); await run();
-    const result = document.querySelector("#resultText").value;
-    if (!result.includes("文本（UTF-8）") || !result.includes("00000000: ff00 41") || !result.includes("..A")) throw new Error("Base64 xxd 输出不匹配");
+    const text = document.querySelector("#resultText").value;
+    const xxd = document.querySelector("#xxdText").value;
+    if (text !== "�\0A" || !xxd.includes("00000000: ff00 41") || !xxd.includes("..A") || document.querySelector("#xxdPanel").hidden) throw new Error("Base64 双视图输出不匹配");
+    if (!document.querySelector("#errorPanel").hidden) throw new Error("二进制解码被误报为错误");
+    setField("outputMode", "text"); await run();
+    if (document.querySelector("#xxdPanel").hidden || document.querySelector("#xxdText").value !== xxd) throw new Error("默认文本模式没有自动显示二进制视图");
   });
 
   await test("Hex 页面解码", async () => {
     selectAlgorithm("hex"); setField("outputMode", "xxd"); setInput("48 69 21"); await run();
-    const result = document.querySelector("#resultText").value;
-    if (!result.includes("文本（UTF-8）\nHi!") || !result.includes("00000000: 4869 21")) throw new Error("Hex xxd 输出不匹配");
+    if (document.querySelector("#resultText").value !== "Hi!" || !document.querySelector("#xxdText").value.includes("00000000: 4869 21")) throw new Error("Hex xxd 输出不匹配");
   });
 
   await test("全局自动转换", async () => {
